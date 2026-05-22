@@ -1,12 +1,13 @@
 import bcrypt from 'bcrypt';
 import User from '../models/User.js';
-import { generateAccessToken, generateRefreshToken } from '../utils/authUtil.js';
+import { generateAccessToken, generateRefreshToken, generateOTP, hashPassword } from '../utils/authUtil.js';
+import { sendEmail } from '../utils/emailUtil.js';
 import redisClient from '../../redis.js';
 
 export const registerUser = async (req, res) => {
     const { username, email, password } = req.body;
     try{
-        const passwordHash = await bcrypt.hash(password, 10);
+        const passwordHash = await hashPassword(password);
         const existingUser = await User.findOne({ $or: [{ username }, { email }] });
         if(existingUser){
             return res.status(400).json({ message: 'Username or email already exists' });
@@ -78,6 +79,59 @@ export const refreshToken = async (req, res) => {
         }
         const newAccessToken = generateAccessToken(user);
         res.status(200).json({ accessToken: newAccessToken });
+    } catch (err) {
+        res.status(500).json({ message: 'Server error' });
+    }
+}
+
+export const sendOTP = async (req, res) => {
+    const { email } = req.body;
+    try {
+        const user = await User.findOne({ email });
+        const isOTPExists = await redisClient.get(`otp:${email}`);
+
+        if (isOTPExists) {
+            return res.status(429).json({ message: 'Too many OTP requests. Please try again later.' });
+        }
+
+        if (!user) {
+            return res.status(400).json({ message: 'Email not found' });
+        }
+
+        const otp = generateOTP();
+        await redisClient.set(`otp:${email}`, otp, { EX: 5 * 60 }); // Store OTP in Redis with 5 minutes expiration
+       
+        await sendEmail(email, 'OTP Verification', `Your OTP is: ${otp}`);
+
+        res.status(200).json({ message: 'OTP sent to email' });
+    } catch (err) {
+        res.status(500).json({ message: 'Server error' });
+    }
+}
+
+export const resetPassword = async (req, res) => {
+    const { email, otp, newPassword, repeatPassword } = req.body;
+    try {
+        const storedOTP = await redisClient.get(`otp:${email}`);
+        if (!storedOTP) {
+            return res.status(400).json({ message: 'OTP expired or not found' });
+        }
+        console.log('Stored OTP:', storedOTP, 'Received OTP:', otp);
+        if (parseInt(storedOTP) !== parseInt(otp)) {
+            return res.status(400).json({ message: 'Invalid OTP' });
+        }
+        if (newPassword !== repeatPassword) {
+            return res.status(400).json({ message: 'Passwords do not match' });
+        }
+        await redisClient.del(`otp:${email}`); // Delete OTP after successful verification
+        const user = await User.findOne({ email });
+        if (!user) {
+            return res.status(400).json({ message: 'User not found' });
+        }
+        const hashedPassword = await hashPassword(newPassword);
+        user.password = hashedPassword;
+        await user.save();
+        res.status(200).json({ message: 'Password reset successfully' });
     } catch (err) {
         res.status(500).json({ message: 'Server error' });
     }
