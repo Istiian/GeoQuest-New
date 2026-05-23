@@ -1,6 +1,9 @@
-import {JWTStrategy} from 'passport-jwt';
-import { ExtractJwt } from 'passport-jwt';
-import User from './src/model/User.js';
+import dotenv from 'dotenv';
+import passport from 'passport';
+import { Strategy as JWTStrategy, ExtractJwt } from 'passport-jwt';
+import User from './src/models/User.js';
+
+dotenv.config();
 
 const opts = {
     jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
@@ -18,5 +21,7 @@ const jwtStrategy = new JWTStrategy(opts, async (payload, done) => {
         return done(error, false);
     }
 });
+
+passport.use('jwt', jwtStrategy);
 
 export default jwtStrategy;
