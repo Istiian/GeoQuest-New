@@ -20,3 +20,4 @@ export const hashPassword = async (password) => {
     return await bycrypt.hash(password, salt);
 }
 
+

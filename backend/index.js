@@ -8,7 +8,8 @@ import httpErrors from 'http-errors';
 import { rateLimit } from 'express-rate-limit';
 import connectDB from './db.js';
 import authRouter from './src/router/authRouter.js';
-
+import quizRouter from './src/router/quizRouter.js';
+import './passport.js'; 
 dotenv.config();
 
 const app = express();
@@ -24,7 +25,9 @@ app.use(passport.initialize());
 connectDB();
 
 // Routes
+app.use('/quizzes', passport.authenticate('jwt', { session: false }), quizRouter);
 app.use('/auth', authRouter);
+
 app.get('/', (req, res) => {
     res.send('Welcome to the GeoQuest API');
 });
