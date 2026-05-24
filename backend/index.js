@@ -24,6 +24,7 @@ app.use(passport.initialize());
 // Connect to MongoDB
 connectDB();
 
+import './src/scheduler/leaderboardScheduler.js';
 // Routes
 app.use('/quizzes', passport.authenticate('jwt', { session: false }), quizRouter);
 app.use('/auth', authRouter);

@@ -108,8 +108,8 @@ export const submitQuiz = async (req, res) => {
         }
         if (finalScore > user.highestScore) {
             console.log(`Updating highest score for user ${user.username} from ${user.highestScore} to ${finalScore}`);
-            user.highestScore = finalScore;
             await redisClient.zAdd('leaderboard', [{ score: finalScore, value: user._id.toString() }]);
+            user.highestScore = finalScore;
             await user.save();
         };
 
@@ -131,6 +131,6 @@ export const getLeaderboard = async (req, res) => {
         res.status(200).json(leaderboardData);
     } catch (error) {
         console.error('Error fetching leaderboard:', error);
-        res.status(500).json({ error: 'Failed to fetch leaderboard' });
+        res.status(error.status).json({ error: 'Failed to fetch leaderboard' });
     }
 };
